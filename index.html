@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Seu Florêncio💤</title>
+  <link rel="icon" type="image/png" href="SEU FLORENCIO ACENO.png">
+
+  <!-- Fonte cartunesca -->
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&display=swap" rel="stylesheet">
+
+  <style>
+    :root{
+      --sky:#61b5ff; --aqua:#2dd4bf; --yellow:#fbbf24; --red:#ef4444;
+      --panel:#ffffffea;
+      /* ajuste fino da posição no quadro */
+      --board-left:19%;
+      --board-bottom:36%;
+    }
+    html,body{ margin:0; height:100%; overflow:hidden; background:#000;
+      font-family:"Baloo 2", system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    .stage{ position:relative; width:100vw; height:100vh; overflow:hidden; }
+    .bg{ position:absolute; inset:0; width:100vw; height:100vh;
+      background-size:100% 100%; background-position:center; transition:opacity .35s ease; }
+    .bg.sleeping{ background-image:url("./dormindo.gif"); opacity:1; }
+    .bg.awake{    background-image:url("./bravo.gif");    opacity:0; }
+    .stage.awake .bg.awake{ opacity:1; } .stage.awake .bg.sleeping{ opacity:0; }
+
+    .title{ position:absolute; left:50%; transform:translateX(-50%); top:10px; z-index:5;
+      color:#fff; font-weight:800; font-size:clamp(1.1rem, 2.2vw + .6rem, 2rem);
+      text-shadow:2px 2px 0 #0006, 0 0 10px #0006; user-select:none; }
+
+    .board-counter{ position:absolute; z-index:6; left:var(--board-left); bottom:var(--board-bottom);
+      background:#333; color:#fff; padding:.35rem .6rem; border-radius:14px; display:flex;
+      align-items:flex-end; gap:.5rem; box-shadow:none; backdrop-filter:blur(2px); }
+    .board-counter .label{ font-size:clamp(.85rem, 1vw + .45rem, 1rem); opacity:.9; margin-bottom:.1rem; }
+    .counter{ font-weight:800; font-size:clamp(1.6rem, 5.4vw, 3.4rem); line-height:1;
+      padding:.05rem .4rem; border-radius:10px; text-shadow:none; transition:color .2s, transform .12s;
+      color:var(--sky); background:none; min-width:5ch; text-align:right; }
+    .counter.bump{ transform:scale(1.07); }
+
+    .dock{ position:fixed; left:12px; bottom:12px; z-index:10; display:flex; flex-wrap:wrap; gap:.5rem;
+      align-items:center; background:var(--panel); padding:.55rem .6rem; border-radius:16px;
+      box-shadow:0 12px 24px #00000045; }
+    .dock .group{ display:flex; gap:.4rem; align-items:center; flex-wrap:wrap; }
+    button, input[type="range"], input[type="number"]{ accent-color:#0ea5e9; }
+    button{ font-family:inherit; font-weight:800; border:none; border-radius:12px; padding:.55rem .8rem; cursor:pointer;
+      background:#0ea5e9; color:#fff; box-shadow:0 4px 10px #00000025; }
+    .stop{ background:#64748b; } .reset{ background:#22c55e; color:#063; } .ghost{ background:#fff; color:#111827; }
+    .danger{ background:#ef4444; }
+    .range,.setter{ background:#fff; border-radius:12px; padding:.45rem .6rem; display:flex; gap:.45rem; align-items:center; }
+    .range output{ font-weight:800; min-width:3ch; text-align:right; }
+    .setter input[type="number"]{ width:90px; padding:.35rem .45rem; border-radius:10px; border:1px solid #e5e7eb;
+      font-weight:800; text-align:right; }
+
+    .punishment{ position:fixed; inset:0; z-index:20; display:none; place-items:center;
+      background:radial-gradient(60% 60% at 50% 40%, #00000060 0, #000000aa 60%, #000000f0 100%); backdrop-filter:blur(1px); }
+    .punishment.show{ display:grid; }
+    .card{ background:#fff; padding:1.25rem 1.25rem 1rem; border-radius:20px; width:min(680px, 92vw);
+      text-align:center; box-shadow:0 20px 40px #00000060; animation:pop .2s ease both; }
+    @keyframes pop{ from{transform:scale(.96); opacity:0} to{transform:scale(1); opacity:1} }
+    .card h2{ margin:.25rem 0 .35rem; font-size:clamp(1.6rem, 3.5vw + .6rem, 2.4rem); }
+    .card p{ margin:.25rem 0 .8rem; font-size:clamp(1rem, 1.1vw + .7rem, 1.2rem); }
+  </style>
+</head>
+<body>
+  <div class="stage" id="stage" aria-label="Cenário com quadro e Seu Florêncio">
+    <div class="bg sleeping" aria-hidden="true"></div>
+    <div class="bg awake" aria-hidden="true"></div>
+
+    <div class="board-counter" id="boardCounter" aria-live="polite">
+      <span class="label">Contagem</span>
+      <span id="counter" class="counter" data-color="sky">1000</span>
+    </div>
+  </div>
+
+  <div class="dock" role="group" aria-label="Controles do professor">
+    <div class="group">
+      <button id="btnStart">🎤 Iniciar</button>
+      <button id="btnStop"  class="stop">⏸️ Parar</button>
+      <button id="btnManual" class="ghost" title="Se o microfone falhar">➖ Barulho</button>
+      <button id="btnReset" class="reset">🔄 Resetar</button>
+    </div>
+
+    <div class="range" title="Sensibilidade do gatilho">
+      <label for="sens">Sens.</label>
+      <input id="sens" type="range" min="1" max="100" value="35" />
+      <output id="sensOut">35</output>
+    </div>
+
+    <div class="range" title="Tempo que fica 'acordado' após barulho (segundos)">
+      <label for="cool">Alerta</label>
+      <input id="cool" type="range" min="1" max="5" value="2" />
+      <output id="coolOut">2</output>
+    </div>
+
+    <div class="setter" title="Defina manualmente o valor atual (0–máximo)">
+      <label for="setVal">Valor</label>
+      <input id="setVal" type="number" min="0" step="1" value="1000" />
+      <button id="btnAplicar" class="danger">Aplicar</button>
+    </div>
+
+    <!-- Recuperação automática (em segundos) -->
+    <div class="group" style="margin-left:.3rem;">
+      <label for="recEnabled" title="Ativa a recuperação automática">
+        <input type="checkbox" id="recEnabled" checked /> Recuperação
+      </label>
+      <div class="range" title="Intervalo entre recuperações (segundos)">
+        <label for="recInterval">a cada</label>
+        <input id="recInterval" type="range" min="1" max="60" value="10" />
+        <output id="recIntervalOut">10</output><span>s</span>
+      </div>
+      <div class="setter" title="Quanto aumenta por recuperação">
+        <label for="recStep">+</label>
+        <input id="recStep" type="number" min="1" step="1" value="10" />
+      </div>
+    </div>
+  </div>
+
+  <div class="punishment" id="punishment">
+    <div class="card">
+      <h2>Chega!</h2>
+      <p>Vocês estão sem recreio! <img src="./decepcionado.png" width="64" alt="Seu Florêncio decepcionado"></p>
+      <button id="btnRecuperar" class="danger">OK, entendi</button>
+    </div>
+  </div>
+
+  <script>
+    // ======= CONFIG =======
+    const MAX_POINTS = 1000;
+    const STEP = 1;
+    const SILENCE_WINDOW_SEC = 10; // mínimo de silêncio antes de recuperar
+
+    // ======= ELEMENTOS =======
+    const stage = document.getElementById('stage');
+    const counterEl = document.getElementById('counter');
+    const punish = document.getElementById('punishment');
+
+    const btnStart = document.getElementById('btnStart');
+    const btnStop  = document.getElementById('btnStop');
+    const btnReset = document.getElementById('btnReset');
+    const btnManual= document.getElementById('btnManual');
+    const btnAplicar = document.getElementById('btnAplicar');
+    const btnRecuperar = document.getElementById('btnRecuperar');
+
+    const sensRange = document.getElementById('sens');
+    const sensOut   = document.getElementById('sensOut');
+    const coolRange = document.getElementById('cool');
+    const coolOut   = document.getElementById('coolOut');
+    const setVal    = document.getElementById('setVal');
+
+    const recEnabledEl   = document.getElementById('recEnabled');
+    const recInterval    = document.getElementById('recInterval');
+    const recIntervalOut = document.getElementById('recIntervalOut');
+    const recStepInput   = document.getElementById('recStep');
+
+    // ======= ESTADO =======
+    let points = MAX_POINTS;
+    let listening = false;
+    let audioCtx, analyser, micSource;
+    let lastTrigger = 0;
+    let awakeTimeout = null;
+
+    // Recuperação
+    let lastNoiseAt = performance.now();    // último barulho/registro
+    let lastRecoveryAt = performance.now(); // última recuperação efetivada
+
+    setVal.max = MAX_POINTS;
+    setVal.value = MAX_POINTS;
+
+    // ======= VISUAL =======
+    function setCounterColor(p){
+      const perc = (p / MAX_POINTS) * 100;
+      const prev = counterEl.dataset.color;
+      let colorKey = (perc <= 25) ? 'red' :
+                     (perc <= 50) ? 'yellow' :
+                     (perc <= 75) ? 'aqua' : 'sky';
+      const map = { sky:'var(--sky)', aqua:'var(--aqua)', yellow:'var(--yellow)', red:'var(--red)' };
+      counterEl.style.color = map[colorKey];
+      counterEl.dataset.color = colorKey;
+      if (prev !== colorKey){ counterEl.classList.add('bump'); setTimeout(()=>counterEl.classList.remove('bump'),160); }
+    }
+    function render(){
+      counterEl.textContent = Math.max(points,0);
+      setVal.value = Math.max(points,0);
+      setCounterColor(points);
+      if(points <= 0) showPunishment();
+    }
+    function wakeFor(seconds=2){
+      stage.classList.add('awake');
+      clearTimeout(awakeTimeout);
+      awakeTimeout = setTimeout(()=> stage.classList.remove('awake'), seconds*1000);
+    }
+    function showPunishment(){
+      stopMic();
+      stage.classList.add('awake');
+      punish.classList.add('show');
+    }
+    function resetAll(){
+      points = MAX_POINTS; render();
+      stage.classList.remove('awake'); punish.classList.remove('show');
+      const now = performance.now(); lastNoiseAt = now; lastRecoveryAt = now;
+    }
+
+    // ======= ÁUDIO (opcional) =======
+    async function startMic(){
+      if (listening) return;
+      try{
+        const stream = await navigator.mediaDevices.getUserMedia({ audio:true, video:false });
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        analyser = audioCtx.createAnalyser(); analyser.fftSize = 2048;
+        micSource = audioCtx.createMediaStreamSource(stream); micSource.connect(analyser);
+        listening = true;
+      }catch(err){
+        alert("Não foi possível acessar o microfone.\nUse o botão 'Barulho' como alternativa.\n\nDetalhes: " + err.message);
+      }
+    }
+    function stopMic(){
+      if(!listening) return;
+      try{ micSource.mediaStream.getTracks().forEach(t=>t.stop()); }catch{}
+      listening = false; audioCtx && audioCtx.close(); audioCtx = analyser = micSource = null;
+    }
+    function currentVolume(){
+      if (!analyser) return 0;
+      const buf = new Uint8Array(analyser.frequencyBinCount);
+      analyser.getByteTimeDomainData(buf);
+      let sum=0; for (let i=0;i<buf.length;i++){ const v=(buf[i]-128)/128; sum+=v*v; }
+      return Math.sqrt(sum/buf.length); // RMS
+    }
+
+    // ======= LOOP CONTÍNUO =======
+    function tick(){
+      const now = performance.now();
+
+      // 1) DETECÇÃO (só quando microfone ativo)
+      if (listening){
+        const rms = currentVolume();
+        const sens = parseInt(sensRange.value,10);
+        const threshold = 0.02 + (100 - sens) * (0.23/99);
+        const cooldown = (parseInt(coolRange.value,10) + 0.2) * 1000;
+
+        if (rms > threshold && (now - lastTrigger) > cooldown && points > 0){
+          lastTrigger = now;
+          lastNoiseAt = now;
+          points = Math.max(0, points - STEP);
+          render();
+          wakeFor(parseInt(coolRange.value,10));
+        }
+      }
+
+      // 2) RECUPERAÇÃO (sempre roda)
+      const recEnabled = recEnabledEl.checked;
+      const intervalMs = parseInt(recInterval.value,10) * 1000; // segundos
+      const recStep = Math.max(1, parseInt(recStepInput.value,10) || 0);
+      const silenceWindowMs = (SILENCE_WINDOW_SEC + parseInt(coolRange.value,10)) * 1000;
+
+      if (
+        recEnabled &&
+        !punish.classList.contains('show') &&
+        points < MAX_POINTS &&
+        (now - lastNoiseAt) >= silenceWindowMs &&
+        (now - lastRecoveryAt) >= intervalMs
+      ){
+        points = Math.min(MAX_POINTS, points + recStep);
+        lastRecoveryAt = now;
+        render();
+      }
+
+      requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick); // inicia o loop contínuo
+
+    // ======= UI =======
+    btnStart.addEventListener('click', startMic);
+    btnStop .addEventListener('click', ()=>{ stopMic(); stage.classList.remove('awake'); });
+    btnReset.addEventListener('click', resetAll);
+    btnManual.addEventListener('click', ()=>{
+      if(points>0){
+        lastNoiseAt = performance.now(); // manual conta como barulho
+        points = Math.max(0, points - STEP);
+        render();
+        wakeFor(parseInt(coolRange.value,10));
+      }
+    });
+    btnAplicar.addEventListener('click', ()=>{
+      let v = parseInt(setVal.value,10); if (isNaN(v)) return;
+      points = Math.min(MAX_POINTS, Math.max(0, v)); render();
+    });
+    btnRecuperar.addEventListener('click', ()=> punish.classList.remove('show'));
+
+    sensRange.addEventListener('input', ()=> sensOut.textContent = sensRange.value);
+    coolRange.addEventListener('input', ()=> coolOut.textContent = coolRange.value);
+    recInterval.addEventListener('input', ()=> recIntervalOut.textContent = recInterval.value);
+
+    // atalhos
+    window.addEventListener('keydown', (e)=>{
+      if(e.key === ' '){ e.preventDefault(); btnManual.click(); }
+      if(e.key.toLowerCase() === 'r') btnReset.click();
+      if(e.key.toLowerCase() === 's') btnStart.click();
+      if(e.key.toLowerCase() === 'p') btnStop.click();
+    });
+
+    render();
+  </script>
+</body>
+</html>
